@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.0;
+
+contract Betting {
+    address public owner;
+    enum Outcome { Pending, TeamA, TeamB }
+    struct Bet {
+        address bettor;
+        uint amount;
+        Outcome prediction;
+    }
+
+    mapping(uint => Bet[]) public bets;
+    mapping(uint => Outcome) public matchResults;
+
+    constructor() {
+        owner = msg.sender;
+    }
+
+    function placeBet(uint matchId, Outcome prediction) external payable {
+        require(msg.value > 0, "Bet must be greater than 0");
+        bets[matchId].push(Bet(msg.sender, msg.value, prediction));
+    }
+
+    function setMatchResult(uint matchId, Outcome result) external {
+        require(msg.sender == owner, "Only owner can set result");
+        matchResults[matchId] = result;
+    }
+
+    function distributeWinnings(uint matchId) external {
+        require(msg.sender == owner, "Only owner can distribute");
+        Outcome result = matchResults[matchId];
+        require(result != Outcome.Pending, "Match not decided");
+
+        uint totalWinners = 0;
+        uint totalPool = 0;
+
+        for (uint i = 0; i < bets[matchId].length; i++) {
+            totalPool += bets[matchId][i].amount;
+            if (bets[matchId][i].prediction == result) {
+                totalWinners++;
+            }
+        }
+
+        if (totalWinners == 0) return;
+
+        uint payout = totalPool / totalWinners;
+
+        for (uint i = 0; i < bets[matchId].length; i++) {
+            if (bets[matchId][i].prediction == result) {
+                payable(bets[matchId][i].bettor).transfer(payout);
+            }
+        }
+    }
+}
